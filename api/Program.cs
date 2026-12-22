@@ -18,10 +18,10 @@ var app = builder.Build();
 
 app.UseCors();
 
-app.MapPost("/api/calculate", (SimulationRequest req) =>
+app.MapPost("/api/simulate", (SimulationRequest req) =>
 {
-    if (req.StreamLength <= 0)
-        return Results.BadRequest("streamLength must be positive.");
+    if (req.ReachLength <= 0)
+        return Results.BadRequest("reachLength must be positive.");
     if (req.TotalDuration <= 0)
         return Results.BadRequest("totalDuration must be positive.");
     if (req.Dt <= 0)
@@ -57,50 +57,50 @@ app.MapPost("/api/calculate", (SimulationRequest req) =>
         Rho: p.Rho,
         QLout: p.QLout);
 
-    // One upstream-boundary value per time level j (time j * dt), 0 … totalSteps.
+    // One upstream-boundary value per time level j (time j * dt), 0 … timeStepCount.
     // A step holds C0 throughout. A pulse of n = round(tau / dt) steps holds C0
     // for levels 0 … n - 1 and C0 / 2 at level n, so its advective inflow is
     // Q C0 n dt; every other level is zero, so n = 0 injects nothing. A slug sets level 0 only, to 2 M / (Q dt):
     // the first time step's advective inflow, Q dt (Cbc[0] + Cbc[1]) / 2,
     // carries mass M, and the dispersive exchange across the upstream face
     // returns to zero net mass once Cbc is zero.
-    int totalSteps = (int)Math.Round(req.TotalDuration / req.Dt);
-    double[] upstreamBoundary = new double[Math.Max(totalSteps, 0) + 1];
+    int timeStepCount = (int)Math.Round(req.TotalDuration / req.Dt);
+    double[] boundaryConcentrations = new double[Math.Max(timeStepCount, 0) + 1];
     if (req.Source == "step")
-        Array.Fill(upstreamBoundary, req.UpstreamConcentration);
+        Array.Fill(boundaryConcentrations, req.UpstreamConcentration);
     else if (req.Source == "pulse")
     {
         int n = (int)Math.Round(req.PulseDuration / req.Dt);
-        Array.Fill(upstreamBoundary, req.UpstreamConcentration, 0, Math.Min(n, upstreamBoundary.Length));
-        if (n > 0 && n < upstreamBoundary.Length)
-            upstreamBoundary[n] = req.UpstreamConcentration / 2;
+        Array.Fill(boundaryConcentrations, req.UpstreamConcentration, 0, Math.Min(n, boundaryConcentrations.Length));
+        if (n > 0 && n < boundaryConcentrations.Length)
+            boundaryConcentrations[n] = req.UpstreamConcentration / 2;
     }
     else
-        upstreamBoundary[0] = 2 * req.SlugMass / (p.Q * req.Dt);
+        boundaryConcentrations[0] = 2 * req.SlugMass / (p.Q * req.Dt);
 
     SimulationResult result;
     try
     {
         var stream = new SoluteStream(
-            req.StreamLength,
+            req.ReachLength,
             req.TotalDuration,
             req.Dt,
             req.Dx,
-            upstreamBoundary,
+            boundaryConcentrations,
             parameters);
 
         // At most MaxTimeSamples + 1 evenly strided levels from 0, ending at TimeStepCount.
         int stride = (stream.TimeStepCount + MaxTimeSamples - 1) / MaxTimeSamples;
-        var levels = new List<int>();
+        var timeLevels = new List<int>();
         for (int j = 0; j < stream.TimeStepCount; j += stride)
-            levels.Add(j);
-        levels.Add(stream.TimeStepCount);
+            timeLevels.Add(j);
+        timeLevels.Add(stream.TimeStepCount);
 
         int[] segments = req.Stations
             .Select(x => Math.Clamp((int)Math.Floor(x / req.Dx), 0, stream.SegmentCount - 1))
             .ToArray();
 
-        result = stream.SimulateAdvectionAndDispersion(levels, segments);
+        result = stream.SimulateAdvectionAndDispersion(timeLevels, segments);
     }
     catch (ArgumentException ex)
     {
@@ -109,24 +109,24 @@ app.MapPost("/api/calculate", (SimulationRequest req) =>
 
     int samples = result.TimeLevels.Length;
     double[] time = result.TimeLevels.Select(j => j * req.Dt).ToArray();
-    var stations = new StationSeries[result.Segments.Length];
+    var stations = new StationResult[result.Segments.Length];
     for (int s = 0; s < stations.Length; s++)
     {
         double[] mainChannel = new double[samples];
         double[] storageZone = new double[samples];
-        double[] sediment = new double[samples];
+        double[] sorbed = new double[samples];
         for (int k = 0; k < samples; k++)
         {
             mainChannel[k] = result.C[s, k];
             storageZone[k] = result.CS[s, k];
-            sediment[k] = result.CSed[s, k];
+            sorbed[k] = result.CSed[s, k];
         }
-        stations[s] = new StationSeries(
-            req.Stations[s], (result.Segments[s] + 0.5) * req.Dx, mainChannel, storageZone, sediment);
+        stations[s] = new StationResult(
+            req.Stations[s], (result.Segments[s] + 0.5) * req.Dx, mainChannel, storageZone, sorbed);
     }
 
-    return Results.Ok(new BreakthroughResult(time, stations));
+    return Results.Ok(new SimulationResponse(time, stations));
 })
-.WithName("Calculate");
+.WithName("Simulate");
 
 app.Run();

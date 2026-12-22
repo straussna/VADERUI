@@ -1,5 +1,5 @@
-/** Measured concentrations over time at one station, entered for comparison with the model. */
-export interface ObservedSeries {
+/** An observed data set: concentrations observed over time at one distance, entered for comparison with the model. */
+export interface ObservedSet {
   id: string;
   name: string;
   /** Distance from the upstream boundary (m). */
@@ -28,7 +28,7 @@ export interface ObservedPoint {
   concentration: number;
 }
 
-export interface ParsedSeries {
+export interface ParsedSet {
   points: ObservedPoint[];
   /** Non-blank lines that do not start with two numbers. */
   skipped: number;
@@ -39,12 +39,12 @@ export interface ParsedSeries {
  * by commas, semicolons, tabs or spaces. Header and other lines without two
  * leading numbers are skipped.
  */
-export function parseSeries(series: ObservedSeries): ParsedSeries {
-  const timeFactor = TIME_UNITS[series.timeUnit];
-  const concentrationFactor = CONCENTRATION_UNITS[series.concentrationUnit];
+export function parseSet(set: ObservedSet): ParsedSet {
+  const timeFactor = TIME_UNITS[set.timeUnit];
+  const concentrationFactor = CONCENTRATION_UNITS[set.concentrationUnit];
   const points: ObservedPoint[] = [];
   let skipped = 0;
-  for (const line of series.text.split(/\r?\n/)) {
+  for (const line of set.text.split(/\r?\n/)) {
     if (line.trim() === '') continue;
     const fields = line.trim().split(/[,;\t ]+/);
     const time = Number(fields[0]);
@@ -98,21 +98,21 @@ export function fitStatistics(
   };
 }
 
-const STORAGE_KEY = 'vader.observed';
+const LOCAL_STORAGE_KEY = 'vader.observed';
 
-export function loadObserved(): ObservedSeries[] {
+export function loadObserved(): ObservedSet[] {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
     const parsed: unknown = stored ? JSON.parse(stored) : [];
-    return Array.isArray(parsed) ? (parsed as ObservedSeries[]) : [];
+    return Array.isArray(parsed) ? (parsed as ObservedSet[]) : [];
   } catch {
     return [];
   }
 }
 
-export function saveObserved(series: ObservedSeries[]): void {
+export function saveObserved(sets: ObservedSet[]): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(series));
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(sets));
   } catch {
     // Storage is unavailable; the data lasts for this page only.
   }

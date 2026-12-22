@@ -1,12 +1,12 @@
 namespace VADERUI.Api.Models;
 
 /// <summary>
-/// Request body for the POST /api/calculate endpoint.
+/// Request body for the POST /api/simulate endpoint.
 /// </summary>
 public record SimulationRequest(
-    /// <summary>Total length of the stream reach (m).</summary>
-    double StreamLength,
-    /// <summary>Total simulation duration (s).</summary>
+    /// <summary>Length of the reach (m).</summary>
+    double ReachLength,
+    /// <summary>Simulation duration (s).</summary>
     double TotalDuration,
     /// <summary>Time-step size (s).</summary>
     double Dt,

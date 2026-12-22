@@ -1,35 +1,36 @@
 VADERUI - Solute Transport UI
 =============================
 
-A React + TypeScript single-page application backed by an ASP.NET Core Web API
-that uses the SoluteTransport NuGet package (https://github.com/straussna/SoluteTransport)
-to run 1-D solute advection-dispersion simulations. The page plots
-concentration over time at stations along the reach for one of three upstream
+VADER is a React + TypeScript single-page application backed by the VADERUI
+API, an ASP.NET Core Web API that uses the SoluteTransport NuGet package
+(https://github.com/straussna/SoluteTransport) to run 1-D solute
+advection-dispersion simulations. The page plots breakthrough curves,
+concentration over time, at stations along the reach for one of three upstream
 sources: a pulse, a constant concentration injected from t = 0 for a set
 duration and then switched off; a step, a constant concentration switched on
-at t = 0 and held; or a slug, a mass dumped in at t = 0. Each parameter has a slider over a typical range and
-a box that accepts any typed value; the curves recompute as values change.
-Grids that would take more than about two seconds to solve wait for the Run
-button instead.
+at t = 0 and held; or a slug, a mass dumped in at t = 0. Each control has a
+slider over a typical range and a box that accepts any typed value; the
+simulation reruns as values change. Grids that would take more than about two
+seconds to run wait for the Run button instead.
 
-Measured time, concentration pairs can be pasted or loaded from a CSV file
-with the distance they were taken at. Each set is drawn as markers beside the
-model curve at that distance, with the root-mean-square error and the
-Nash-Sutcliffe efficiency of the fit. Data sets are kept in the browser's
-local storage.
+Observed time, concentration pairs can be pasted or loaded from a CSV file
+with the distance they were taken at. Each observed data set is drawn as
+markers beside the model curve at that distance, with the root-mean-square
+error and the Nash-Sutcliffe efficiency of the fit. Observed data sets are
+kept in the browser's local storage.
 
 The papers behind the transport model are in the SoluteTransport repository's
 documentation site, docs/index.html.
 
 
-Export
-------
+Standalone page
+---------------
 
   npm run build
 
-writes dist/VADER.html, the app as one self-contained page that opens from
-disk in a desktop browser with no server or install. It runs src/solver/, a
-TypeScript port of the SoluteTransport solver and of POST /api/calculate, in
+writes dist/VADER.html, the standalone page: the app as one file that opens
+from disk in a desktop browser with no server or install. It runs src/solver/, a
+TypeScript port of the SoluteTransport solver and of POST /api/simulate, in
 a web worker; its results match the API's. The dev server (npm run dev) calls
 the API instead.
 
@@ -63,13 +64,13 @@ Project structure
     packages/                   Bundled SoluteTransport.1.5.0.nupkg
     Models/
       SimulationRequest.cs
-      BreakthroughResult.cs
-    Program.cs                  POST /api/calculate
+      SimulationResponse.cs
+    Program.cs                  POST /api/simulate
 
-Runs the 1-D ADE simulation and returns concentrations over time at each
+Runs the 1-D ADE simulation and returns the breakthrough curves at each
 station. A station's values are those of the segment containing it; segment
 i spans [i dx, (i + 1) dx) and its centre is (i + 0.5) * dx. Times are at
-most 1001 evenly strided time levels from 0 to totalDuration.
+most 1001 samples, evenly strided time levels from 0 to totalDuration.
 
 source is "pulse", "step" or "slug". A pulse holds upstreamConcentration
 (kg/m3) at the upstream boundary for time levels 0 ... n - 1, where
@@ -83,7 +84,7 @@ first time step carries slugMass (kg) into the reach; a slug needs Q > 0.
 Request body:
 
   {
-    "streamLength": 50.0,
+    "reachLength": 50.0,
     "totalDuration": 900.0,
     "dt": 0.25,
     "dx": 0.1,
@@ -121,7 +122,7 @@ Response:
         "segmentCentre": 12.55,
         "mainChannel": [0.0, 0.0, 0.0, "..."],
         "storageZone": [0.0, 0.0, 0.0, "..."],
-        "sediment": [0.0, 0.0, 0.0, "..."]
+        "sorbed": [0.0, 0.0, 0.0, "..."]
       }
     ]
   }

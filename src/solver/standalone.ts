@@ -1,5 +1,5 @@
-import { BreakthroughResult, SimulationRequest } from '../types';
-import { calculate } from './calculate';
+import { SimulationResponse, SimulationRequest } from '../types';
+import { simulate } from './simulate';
 import SolverWorker from './worker?worker&inline';
 
 let worker: Worker | null | undefined;
@@ -20,18 +20,18 @@ function solverWorker(): Worker | null {
  * Runs the solver in the page. Requests go to a worker, one at a time, so the
  * page stays responsive; without a worker they run on the main thread.
  */
-export function calculateLocally(request: SimulationRequest): Promise<BreakthroughResult> {
+export function simulateStandalone(request: SimulationRequest): Promise<SimulationResponse> {
   const w = solverWorker();
-  if (!w) return new Promise((resolve) => resolve(calculate(request)));
+  if (!w) return new Promise((resolve) => resolve(simulate(request)));
   return new Promise((resolve, reject) => {
-    w.onmessage = (event: MessageEvent<{ result?: BreakthroughResult; error?: string }>) => {
+    w.onmessage = (event: MessageEvent<{ result?: SimulationResponse; error?: string }>) => {
       if (event.data.result) resolve(event.data.result);
       else reject(new Error(event.data.error));
     };
     w.onerror = (event) => {
       event.preventDefault();
       worker = null;
-      calculateLocally(request).then(resolve, reject);
+      simulateStandalone(request).then(resolve, reject);
     };
     w.postMessage(request);
   });

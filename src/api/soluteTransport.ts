@@ -1,10 +1,10 @@
 import axios from 'axios';
-import { BreakthroughResult, SimulationRequest } from '../types';
+import { SimulationResponse, SimulationRequest } from '../types';
 
 export const API_BASE_URL: string =
   import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000/api';
 
-/** True in the standalone build, which runs the solver in the page instead of calling the API. */
+/** True in the standalone page, which runs the solver itself instead of calling the API. */
 export const STANDALONE = import.meta.env.MODE === 'standalone';
 
 const apiClient = axios.create({
@@ -14,15 +14,15 @@ const apiClient = axios.create({
   },
 });
 
-export async function calculateTransport(
+export async function runSimulation(
   request: SimulationRequest
-): Promise<BreakthroughResult> {
+): Promise<SimulationResponse> {
   if (STANDALONE) {
-    const { calculateLocally } = await import('../solver/local');
-    return calculateLocally(request);
+    const { simulateStandalone } = await import('../solver/standalone');
+    return simulateStandalone(request);
   }
-  const response = await apiClient.post<BreakthroughResult>(
-    '/calculate',
+  const response = await apiClient.post<SimulationResponse>(
+    '/simulate',
     request
   );
   return response.data;

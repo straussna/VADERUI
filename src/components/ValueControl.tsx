@@ -1,14 +1,14 @@
 import { useId, useState } from 'react';
-import { ControlSpec, SLIDER_STEPS, fromPosition, isBeyondSlider, toPosition } from '../controls';
+import { ControlSpec, SLIDER_POSITIONS, fromPosition, isBeyondSlider, toPosition } from '../controls';
 
-interface ParameterControlProps {
+interface ValueControlProps {
   spec: ControlSpec;
   value: number;
   onChange: (value: number) => void;
 }
 
 /** Slider with a number box beside it; a value typed in the box may lie outside the slider's range. */
-export default function ParameterControl({ spec, value, onChange }: ParameterControlProps) {
+export default function ValueControl({ spec, value, onChange }: ValueControlProps) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const draftInvalid = draft !== null && !isFiniteNumber(draft);
@@ -49,10 +49,10 @@ export default function ParameterControl({ spec, value, onChange }: ParameterCon
         id={id}
         type="range"
         min={0}
-        max={SLIDER_STEPS}
+        max={SLIDER_POSITIONS}
         step={1}
         value={position}
-        style={{ '--fill': `${(position / SLIDER_STEPS) * 100}%` } as React.CSSProperties}
+        style={{ '--fill': `${(position / SLIDER_POSITIONS) * 100}%` } as React.CSSProperties}
         onChange={(e) => onChange(fromPosition(spec, Number(e.target.value)))}
       />
       <div className="control-range">

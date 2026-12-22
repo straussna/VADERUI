@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { calculateTransport, describeError } from './api/soluteTransport';
-import { BreakthroughResult, SimulationRequest } from './types';
+import { runSimulation, describeError } from './api/soluteTransport';
+import { SimulationResponse, SimulationRequest } from './types';
 
 /** A request plus whatever the caller needs to read its result. */
 export interface Plan {
@@ -8,7 +8,7 @@ export interface Plan {
 }
 
 export interface SimulationState<P extends Plan> {
-  result: BreakthroughResult | null;
+  result: SimulationResponse | null;
   /** Plan whose request produced `result`. */
   shownPlan: P | null;
   error: string | null;
@@ -18,11 +18,11 @@ export interface SimulationState<P extends Plan> {
 
 /**
  * Keeps at most one request in flight. A change made while a request runs is
- * sent when that request returns, so only the newest plan is computed.
+ * sent when that request returns, so only the newest plan is run.
  * With `auto` false, runs happen only through `run`.
  */
 export function useSimulation<P extends Plan>(plan: P, auto: boolean): SimulationState<P> {
-  const [result, setResult] = useState<BreakthroughResult | null>(null);
+  const [result, setResult] = useState<SimulationResponse | null>(null);
   const [shownPlan, setShownPlan] = useState<P | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -38,7 +38,7 @@ export function useSimulation<P extends Plan>(plan: P, auto: boolean): Simulatio
     const sent = latest.current;
     inFlight.current = true;
     setBusy(true);
-    calculateTransport(sent.request)
+    runSimulation(sent.request)
       .then((r) => {
         setResult(r);
         setShownPlan(sent);

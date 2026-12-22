@@ -3,28 +3,28 @@ import {
   CONCENTRATION_UNITS,
   ConcentrationUnit,
   FitStatistics,
-  ObservedSeries,
-  ParsedSeries,
+  ObservedSet,
+  ParsedSet,
   TIME_UNITS,
   TimeUnit,
 } from '../observed';
 
 interface ObservedDataProps {
-  series: ObservedSeries[];
-  parsed: ParsedSeries[];
+  sets: ObservedSet[];
+  parsed: ParsedSet[];
   fits: (FitStatistics | null)[];
-  /** Model segment centre (m) each series is compared at, once a result exists. */
+  /** Model segment centre (m) each data set is compared at, once a result exists. */
   segmentCentres: (number | null)[];
   colours: string[];
   defaultDistance: number;
-  onChange: (series: ObservedSeries[]) => void;
+  onChange: (sets: ObservedSet[]) => void;
 }
 
 const PLACEHOLDER = 'time, concentration\n0, 0\n60, 0.05\n120, 0.42';
 
-/** Editor for measured breakthrough curves; each is drawn as markers on the chart. */
+/** Editor for observed data sets; each is drawn as markers on the chart. */
 export default function ObservedData({
-  series,
+  sets,
   parsed,
   fits,
   segmentCentres,
@@ -32,15 +32,15 @@ export default function ObservedData({
   defaultDistance,
   onChange,
 }: ObservedDataProps) {
-  const update = (index: number, change: Partial<ObservedSeries>) =>
-    onChange(series.map((s, i) => (i === index ? { ...s, ...change } : s)));
+  const update = (index: number, change: Partial<ObservedSet>) =>
+    onChange(sets.map((s, i) => (i === index ? { ...s, ...change } : s)));
 
   const add = () =>
     onChange([
-      ...series,
+      ...sets,
       {
         id: crypto.randomUUID(),
-        name: `Station ${series.length + 1}`,
+        name: `Data set ${sets.length + 1}`,
         distance: defaultDistance,
         timeUnit: 's',
         concentrationUnit: 'kg/m³',
@@ -53,21 +53,21 @@ export default function ObservedData({
     e.target.value = '';
     if (!file) return;
     file.text().then((text) =>
-      update(index, { text, name: series[index].name || file.name.replace(/\.[^.]+$/, '') })
+      update(index, { text, name: sets[index].name || file.name.replace(/\.[^.]+$/, '') })
     );
   };
 
   return (
     <>
       <p className="lede">
-        Paste or load measured time, concentration pairs and the distance they were taken at.
-        Each set is drawn as markers with the model curve at that distance.
+        Paste or load observed time, concentration pairs and the distance they were taken at.
+        Each data set is drawn as markers with the model curve at that distance.
       </p>
-      {series.map((s, i) => {
+      {sets.map((s, i) => {
         const fit = fits[i];
         const unitFactor = CONCENTRATION_UNITS[s.concentrationUnit];
         return (
-          <article key={s.id} className="observed" style={{ '--series': colours[i] } as React.CSSProperties}>
+          <article key={s.id} className="observed" style={{ '--set-colour': colours[i] } as React.CSSProperties}>
             <div className="observed-head">
               <i className="observed-mark" />
               <input
@@ -80,7 +80,7 @@ export default function ObservedData({
                 type="button"
                 className="button quiet"
                 aria-label={`Remove ${s.name}`}
-                onClick={() => onChange(series.filter((_, k) => k !== i))}
+                onClick={() => onChange(sets.filter((_, k) => k !== i))}
               >
                 Remove
               </button>
@@ -156,7 +156,7 @@ export default function ObservedData({
         );
       })}
       <button type="button" className="button" onClick={add}>
-        Add observed data
+        Add observed data set
       </button>
     </>
   );

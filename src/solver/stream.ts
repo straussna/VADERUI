@@ -30,18 +30,18 @@ export function roundHalfEven(x: number): number {
 export class Stream {
   readonly segmentCount: number;
   readonly timeStepCount: number;
-  private readonly upstreamBoundary: ArrayLike<number>;
+  private readonly boundaryConcentrations: ArrayLike<number>;
 
   // Right-hand side of equation (17) at segment i:
   //   explicitLower[i] C[i-1] + explicitCentre[i] C[i] + explicitUpper[i] C[i+1]
-  //   + storageWeight CS[i] + sedimentWeight Csed[i] + sourceTerm,
+  //   + storageWeight CS[i] + sedimentWeight Csed[i] + constantTerm,
   // plus upstreamTerm (Cbc[j] + Cbc[j+1]) in the first segment.
   private readonly explicitLower: Float64Array;
   private readonly explicitCentre: Float64Array;
   private readonly explicitUpper: Float64Array;
   private readonly storageWeight: number;
   private readonly sedimentWeight: number;
-  private readonly sourceTerm: number;
+  private readonly constantTerm: number;
   private readonly upstreamTerm: number;
 
   // Equations (25) and (26) as
@@ -60,11 +60,11 @@ export class Stream {
 
   /** Throws an Error with the package's message for invalid input. */
   constructor(
-    streamLength: number,
+    reachLength: number,
     totalDuration: number,
     dt: number,
     dx: number,
-    upstreamBoundary: ArrayLike<number>,
+    boundaryConcentrations: ArrayLike<number>,
     p: StreamParametersDto,
   ) {
     if (dx <= 0) throw new Error('dx must be positive.');
@@ -76,12 +76,12 @@ export class Stream {
     if (p.qLout < 0) throw new Error('QLout must not be negative.');
     if (p.alpha !== 0 && p.aS <= 0) throw new Error('AS must be positive when Alpha is non-zero.');
 
-    const n = roundHalfEven(streamLength / dx);
+    const n = roundHalfEven(reachLength / dx);
     this.segmentCount = n;
     this.timeStepCount = roundHalfEven(totalDuration / dt);
     if (!(n >= 2)) throw new Error('streamLength must hold at least two segments of length dx.');
     if (!(this.timeStepCount >= 1)) throw new Error('totalDuration must be at least one time step.');
-    this.upstreamBoundary = upstreamBoundary;
+    this.boundaryConcentrations = boundaryConcentrations;
 
     // Flow rate at segment centres, Runkel and Broshears (1991) equation (31).
     const lateralNet = p.qLin - p.qLout;
@@ -133,7 +133,7 @@ export class Stream {
     const half = dt / 2;
     this.storageWeight = half * p.alpha * (1 + this.storageOld);
     this.sedimentWeight = half * sorption * (1 + this.sedimentOld);
-    this.sourceTerm = half * (2 * lateral * p.cL + p.alpha * this.storageConstant);
+    this.constantTerm = half * (2 * lateral * p.cL + p.alpha * this.storageConstant);
     this.upstreamTerm = half * upstreamWeight;
 
     this.explicitLower = new Float64Array(n);
@@ -172,55 +172,55 @@ export class Stream {
         throw new Error(`Segment ${segment} is outside 0 to ${this.segmentCount - 1}.`);
     }
 
-    const levels = timeLevels.length;
-    const c = segments.map(() => new Float64Array(levels));
-    const cs = segments.map(() => new Float64Array(levels));
-    const csed = segments.map(() => new Float64Array(levels));
+    const levelCount = timeLevels.length;
+    const c = segments.map(() => new Float64Array(levelCount));
+    const cs = segments.map(() => new Float64Array(levelCount));
+    const csed = segments.map(() => new Float64Array(levelCount));
 
-    let current = newLevel(this.segmentCount);
-    let next = newLevel(this.segmentCount);
+    let current = newState(this.segmentCount);
+    let next = newState(this.segmentCount);
 
-    let output = 0;
-    for (let j = 0; output < levels; j++) {
+    let sample = 0;
+    for (let j = 0; sample < levelCount; j++) {
       if (j > 0) {
         this.incrementTimeForward(j - 1, current, next);
         [current, next] = [next, current];
       }
-      if (timeLevels[output] === j) {
+      if (timeLevels[sample] === j) {
         segments.forEach((i, s) => {
-          c[s][output] = current.c[i];
-          cs[s][output] = current.cs[i];
-          csed[s][output] = current.csed[i];
+          c[s][sample] = current.c[i];
+          cs[s][sample] = current.cs[i];
+          csed[s][sample] = current.csed[i];
         });
-        output++;
+        sample++;
       }
     }
 
     return { c, cs, csed, segments: [...segments], timeLevels: [...timeLevels] };
   }
 
-  private upstreamConcentration(j: number): number {
-    return j < this.upstreamBoundary.length ? this.upstreamBoundary[j] : 0;
+  private boundaryConcentration(j: number): number {
+    return j < this.boundaryConcentrations.length ? this.boundaryConcentrations[j] : 0;
   }
 
   /** Advances `current` at time level j to `next` at j + 1. */
-  private incrementTimeForward(j: number, current: Level, next: Level): void {
+  private incrementTimeForward(j: number, current: State, next: State): void {
     const last = this.segmentCount - 1;
     const { c, cs, csed: sed } = current;
     const { c: x, cs: nextCS, csed: nextSed } = next;
     const el = this.explicitLower, ec = this.explicitCentre, eu = this.explicitUpper;
     const sub = this.subDiagonal, mu = this.modifiedUpper, rp = this.reciprocalPivot;
-    const sw = this.storageWeight, dw = this.sedimentWeight, source = this.sourceTerm;
+    const sw = this.storageWeight, dw = this.sedimentWeight, constant = this.constantTerm;
 
     let rhs =
-      ec[0] * c[0] + eu[0] * c[1] + sw * cs[0] + dw * sed[0] + source +
-      this.upstreamTerm * (this.upstreamConcentration(j) + this.upstreamConcentration(j + 1));
+      ec[0] * c[0] + eu[0] * c[1] + sw * cs[0] + dw * sed[0] + constant +
+      this.upstreamTerm * (this.boundaryConcentration(j) + this.boundaryConcentration(j + 1));
     x[0] = rhs * rp[0];
     for (let i = 1; i < last; i++) {
-      rhs = el[i] * c[i - 1] + ec[i] * c[i] + eu[i] * c[i + 1] + sw * cs[i] + dw * sed[i] + source;
+      rhs = el[i] * c[i - 1] + ec[i] * c[i] + eu[i] * c[i + 1] + sw * cs[i] + dw * sed[i] + constant;
       x[i] = (rhs - sub[i] * x[i - 1]) * rp[i];
     }
-    rhs = el[last] * c[last - 1] + ec[last] * c[last] + sw * cs[last] + dw * sed[last] + source;
+    rhs = el[last] * c[last - 1] + ec[last] * c[last] + sw * cs[last] + dw * sed[last] + constant;
     x[last] = (rhs - sub[last] * x[last - 1]) * rp[last];
 
     const so = this.storageOld, sc = this.storageFromC, sk = this.storageConstant;
@@ -234,13 +234,13 @@ export class Stream {
   }
 }
 
-/** Main-channel, storage-zone and sediment concentrations at one time level. */
-interface Level {
+/** Main-channel, storage-zone and sorbed concentrations at one time level. */
+interface State {
   c: Float64Array;
   cs: Float64Array;
   csed: Float64Array;
 }
 
-function newLevel(n: number): Level {
+function newState(n: number): State {
   return { c: new Float64Array(n), cs: new Float64Array(n), csed: new Float64Array(n) };
 }

@@ -1,6 +1,6 @@
 /// <summary>
 /// DTO mirroring <see cref="SoluteTransport.StreamParameters"/>.
-/// All physical and chemical parameters describing a stream reach.
+/// All physical and chemical parameters describing a reach.
 /// </summary>
 export interface StreamParametersDto {
   /** Main-channel cross-sectional area (m²). */
@@ -43,10 +43,10 @@ export interface StreamParametersDto {
 export type SourceMode = 'pulse' | 'step' | 'slug';
 
 /** Values the page's controls edit. */
-export interface ModelInput {
-  /** Total length of the stream reach (m). */
-  streamLength: number;
-  /** Total simulation duration (s). */
+export interface ControlValues {
+  /** Length of the reach (m). */
+  reachLength: number;
+  /** Simulation duration (s). */
   totalDuration: number;
   /** Time-step size (s). */
   dt: number;
@@ -59,15 +59,15 @@ export interface ModelInput {
   pulseDuration: number;
   /** Solute mass of a slug source (kg). */
   slugMass: number;
-  /** Number of evenly spaced stations, at streamLength * k / stationCount for k = 1 … stationCount. */
+  /** Number of evenly spaced stations, at reachLength * k / stationCount for k = 1 … stationCount. */
   stationCount: number;
   /** Stream physical and chemical parameters. */
   parameters: StreamParametersDto;
 }
 
-/** Request body of POST /api/calculate. */
+/** Request body of POST /api/simulate. */
 export interface SimulationRequest {
-  streamLength: number;
+  reachLength: number;
   totalDuration: number;
   dt: number;
   dx: number;
@@ -80,23 +80,23 @@ export interface SimulationRequest {
   parameters: StreamParametersDto;
 }
 
-export interface StationSeries {
+export interface StationResult {
   /** Requested distance from the upstream boundary (m). */
   distance: number;
   /** Centre of the segment containing the station (m). */
   segmentCentre: number;
   /** Main-channel solute concentration at each sample (kg/m³). */
   mainChannel: number[];
-  /** Transient-storage zone solute concentration at each sample (kg/m³). */
+  /** Storage-zone solute concentration at each sample (kg/m³). */
   storageZone: number[];
-  /** Sediment-sorbed solute concentration at each sample (kg/kg). */
-  sediment: number[];
+  /** Sorbed solute concentration at each sample (kg/kg). */
+  sorbed: number[];
 }
 
-/** Response of POST /api/calculate. */
-export interface BreakthroughResult {
+/** Response of POST /api/simulate. */
+export interface SimulationResponse {
   /** Simulation time of each sample (s). */
   time: number[];
-  /** One series per requested station, in request order. */
-  stations: StationSeries[];
+  /** One result per requested station, in request order. */
+  stations: StationResult[];
 }
