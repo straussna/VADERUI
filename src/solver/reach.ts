@@ -1,4 +1,4 @@
-import { StreamParametersDto } from '../types';
+import { ReachParametersDto } from '../types';
 
 /** Concentrations at the requested segments (first index) and time levels (second index). */
 export interface SimulationResult {
@@ -16,18 +16,18 @@ export function roundHalfEven(x: number): number {
 }
 
 /**
- * One-dimensional stream transport model (OTIS, Runkel 1998): the
+ * One-dimensional solute transport model of a reach (OTIS, Runkel 1998): the
  * advection-dispersion equation with lateral inflow, transient storage,
  * streambed sorption and first-order decay, solved by Crank-Nicolson.
- * A TypeScript port of the SoluteTransport package's `Stream` class, with the
- * same equations, boundary conditions and error messages.
+ * A TypeScript port of the SoluteTransport package's `Reach` class, with the
+ * same equations, boundary conditions and error message text.
  *
  * Segment i spans [i dx, (i + 1) dx). The upstream boundary is a fixed
  * concentration Cbc at the upstream face of the first segment; the downstream
  * boundary is a zero dispersive flux. Flow varies along the reach by
  * dQ/dx = qLin - qLout.
  */
-export class Stream {
+export class Reach {
   readonly segmentCount: number;
   readonly timeStepCount: number;
   private readonly boundaryConcentrations: ArrayLike<number>;
@@ -58,14 +58,14 @@ export class Stream {
   private readonly modifiedUpper: Float64Array;
   private readonly reciprocalPivot: Float64Array;
 
-  /** Throws an Error with the package's message for invalid input. */
+  /** Throws an Error with the package's message text for invalid input. */
   constructor(
     reachLength: number,
-    totalDuration: number,
+    duration: number,
     dt: number,
     dx: number,
     boundaryConcentrations: ArrayLike<number>,
-    p: StreamParametersDto,
+    p: ReachParametersDto,
   ) {
     if (dx <= 0) throw new Error('dx must be positive.');
     if (dt <= 0) throw new Error('dt must be positive.');
@@ -78,9 +78,9 @@ export class Stream {
 
     const n = roundHalfEven(reachLength / dx);
     this.segmentCount = n;
-    this.timeStepCount = roundHalfEven(totalDuration / dt);
-    if (!(n >= 2)) throw new Error('streamLength must hold at least two segments of length dx.');
-    if (!(this.timeStepCount >= 1)) throw new Error('totalDuration must be at least one time step.');
+    this.timeStepCount = roundHalfEven(duration / dt);
+    if (!(n >= 2)) throw new Error('reachLength must hold at least two segments of length dx.');
+    if (!(this.timeStepCount >= 1)) throw new Error('duration must be at least one time step.');
     this.boundaryConcentrations = boundaryConcentrations;
 
     // Flow rate at segment centres, Runkel and Broshears (1991) equation (31).
@@ -119,7 +119,7 @@ export class Stream {
     const sedimentDenominator = 2 + dt * p.lambdaHat;
     this.storageOld = (2 - gamma - dt * p.lambdaHatS - dt * p.lambdaS) / storageDenominator;
     this.storageFromC = gamma / storageDenominator;
-    this.storageConstant = (2 * dt * p.lambdaHatS * p.chatS) / storageDenominator;
+    this.storageConstant = (2 * dt * p.lambdaHatS * p.cHatS) / storageDenominator;
     this.sedimentOld = (2 - dt * p.lambdaHat) / sedimentDenominator;
     this.sedimentFromC = (dt * p.lambdaHat * p.kd) / sedimentDenominator;
 

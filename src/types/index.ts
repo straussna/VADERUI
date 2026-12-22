@@ -1,8 +1,8 @@
 /// <summary>
-/// DTO mirroring <see cref="SoluteTransport.StreamParameters"/>.
+/// DTO mirroring <see cref="SoluteTransport.ReachParameters"/>.
 /// All physical and chemical parameters describing a reach.
 /// </summary>
-export interface StreamParametersDto {
+export interface ReachParametersDto {
   /** Main-channel cross-sectional area (m²). */
   a: number;
   /** Storage-zone cross-sectional area (m²); may be zero when alpha is zero. */
@@ -18,7 +18,7 @@ export interface StreamParametersDto {
   /** Storage-zone exchange coefficient α (1/s). */
   alpha: number;
   /** Background storage-zone solute concentration Ĉ_S (kg/m³). */
-  chatS: number;
+  cHatS: number;
   /** Distribution coefficient K_d (m³/kg). */
   kd: number;
   /** Main-channel first-order decay coefficient λ (1/s). */
@@ -61,8 +61,8 @@ export interface ControlValues {
   slugMass: number;
   /** Number of evenly spaced stations, at reachLength * k / stationCount for k = 1 … stationCount. */
   stationCount: number;
-  /** Stream physical and chemical parameters. */
-  parameters: StreamParametersDto;
+  /** Physical and chemical parameters of the reach. */
+  parameters: ReachParametersDto;
 }
 
 /** Request body of POST /api/simulate. */
@@ -77,7 +77,7 @@ export interface SimulationRequest {
   slugMass: number;
   /** Distances from the upstream boundary (m) at which concentrations are returned. */
   stations: number[];
-  parameters: StreamParametersDto;
+  parameters: ReachParametersDto;
 }
 
 export interface StationResult {

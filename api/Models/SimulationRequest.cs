@@ -27,13 +27,13 @@ public record SimulationRequest(
     double SlugMass,
     /// <summary>Distances from the upstream boundary (m) at which concentrations are returned.</summary>
     double[] Stations,
-    /// <summary>Stream physical and chemical parameters.</summary>
-    StreamParametersDto Parameters);
+    /// <summary>Physical and chemical parameters of the reach.</summary>
+    ReachParametersDto Parameters);
 
 /// <summary>
-/// DTO mirroring <see cref="SoluteTransport.StreamParameters"/>.
+/// DTO mirroring <see cref="SoluteTransport.ReachParameters"/>.
 /// </summary>
-public record StreamParametersDto(
+public record ReachParametersDto(
     double A,
     double AS,
     double CL,
@@ -41,7 +41,7 @@ public record StreamParametersDto(
     double Q,
     double QLin,
     double Alpha,
-    double ChatS,
+    double CHatS,
     double Kd,
     double Lambda,
     double LambdaS,

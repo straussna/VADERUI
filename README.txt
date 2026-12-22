@@ -61,7 +61,7 @@ Project structure
   api/                          ASP.NET Core backend
     VADERUI.Api.csproj
     nuget.config                Includes GitHub Packages + local fallback
-    packages/                   Bundled SoluteTransport.1.5.0.nupkg
+    packages/                   Bundled SoluteTransport.1.6.0.nupkg
     Models/
       SimulationRequest.cs
       SimulationResponse.cs
@@ -101,7 +101,7 @@ Request body:
       "q": 0.1,
       "qLin": 0.0,
       "alpha": 0.001,
-      "chatS": 0.0,
+      "cHatS": 0.0,
       "kd": 0.0,
       "lambda": 0.0,
       "lambdaS": 0.0,

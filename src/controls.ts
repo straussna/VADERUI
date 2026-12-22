@@ -1,7 +1,7 @@
-import { ControlValues, SourceMode, StreamParametersDto } from './types';
+import { ControlValues, SourceMode, ReachParametersDto } from './types';
 
 type TopKey = Exclude<keyof ControlValues, 'parameters' | 'source'>;
-type ParamKey = keyof StreamParametersDto;
+type ParamKey = keyof ReachParametersDto;
 
 /**
  * One control. The slider spans [min, max]; a typed value may lie anywhere.
@@ -50,7 +50,7 @@ export const DEFAULT_VALUES: ControlValues = {
     q: 0.1,
     qLin: 0,
     alpha: 0.001,
-    chatS: 0,
+    cHatS: 0,
     kd: 0,
     lambda: 0,
     lambdaS: 0,
@@ -84,7 +84,7 @@ export const CONTROL_GROUPS: ControlGroup[] = [
     controls: [
       param('aS', { label: 'Storage-zone area', symbol: 'A_S', unit: 'm²', min: 0.001, max: 10, scale: 'log', zero: true }),
       param('alpha', { label: 'Exchange coefficient', symbol: 'α', unit: '1/s', min: 1e-6, max: 0.1, scale: 'log', zero: true }),
-      param('chatS', { label: 'Background storage-zone concentration', symbol: 'Ĉ_S', unit: 'kg/m³', min: 0, max: 10, scale: 'linear' }),
+      param('cHatS', { label: 'Background storage-zone concentration', symbol: 'Ĉ_S', unit: 'kg/m³', min: 0, max: 10, scale: 'linear' }),
       param('lambdaS', { label: 'Storage-zone decay coefficient', symbol: 'λ_S', unit: '1/s', min: 1e-7, max: 0.01, scale: 'log', zero: true }),
       param('lambdaHatS', { label: 'Storage-zone sorption rate coefficient', symbol: 'λ̂_S', unit: '1/s', min: 1e-7, max: 0.01, scale: 'log', zero: true }),
     ],

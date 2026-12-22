@@ -1,6 +1,6 @@
+using System.Text.RegularExpressions;
 using SoluteTransport;
 using VADERUI.Api.Models;
-using SoluteStream = SoluteTransport.Stream;
 
 const int MaxTimeSamples = 1000;
 
@@ -38,9 +38,13 @@ app.MapPost("/api/simulate", (SimulationRequest req) =>
         return Results.BadRequest("stations must hold at least one distance.");
     if (req.Stations.Any(x => !double.IsFinite(x)))
         return Results.BadRequest("stations must be finite distances.");
+    if (!(Math.Round(req.ReachLength / req.Dx) >= 2))
+        return Results.BadRequest("reachLength must hold at least two segments of length dx.");
+    if (!(Math.Round(req.TotalDuration / req.Dt) >= 1))
+        return Results.BadRequest("totalDuration must be at least one time step.");
 
     var p = req.Parameters;
-    var parameters = new StreamParameters(
+    var parameters = new ReachParameters(
         A: p.A,
         AS: p.AS,
         CL: p.CL,
@@ -48,7 +52,7 @@ app.MapPost("/api/simulate", (SimulationRequest req) =>
         Q: p.Q,
         QLin: p.QLin,
         Alpha: p.Alpha,
-        ChatS: p.ChatS,
+        CHatS: p.CHatS,
         Kd: p.Kd,
         Lambda: p.Lambda,
         LambdaS: p.LambdaS,
@@ -81,7 +85,7 @@ app.MapPost("/api/simulate", (SimulationRequest req) =>
     SimulationResult result;
     try
     {
-        var stream = new SoluteStream(
+        var reach = new Reach(
             req.ReachLength,
             req.TotalDuration,
             req.Dt,
@@ -90,21 +94,22 @@ app.MapPost("/api/simulate", (SimulationRequest req) =>
             parameters);
 
         // At most MaxTimeSamples + 1 evenly strided levels from 0, ending at TimeStepCount.
-        int stride = (stream.TimeStepCount + MaxTimeSamples - 1) / MaxTimeSamples;
+        int stride = (reach.TimeStepCount + MaxTimeSamples - 1) / MaxTimeSamples;
         var timeLevels = new List<int>();
-        for (int j = 0; j < stream.TimeStepCount; j += stride)
+        for (int j = 0; j < reach.TimeStepCount; j += stride)
             timeLevels.Add(j);
-        timeLevels.Add(stream.TimeStepCount);
+        timeLevels.Add(reach.TimeStepCount);
 
         int[] segments = req.Stations
-            .Select(x => Math.Clamp((int)Math.Floor(x / req.Dx), 0, stream.SegmentCount - 1))
+            .Select(x => Math.Clamp((int)Math.Floor(x / req.Dx), 0, reach.SegmentCount - 1))
             .ToArray();
 
-        result = stream.SimulateAdvectionAndDispersion(timeLevels, segments);
+        result = reach.Simulate(timeLevels, segments);
     }
     catch (ArgumentException ex)
     {
-        return Results.BadRequest(ex.Message);
+        // The message without the " (Parameter 'x')" suffix .NET appends.
+        return Results.BadRequest(Regex.Replace(ex.Message, @" \(Parameter '[^']*'\)$", ""));
     }
 
     int samples = result.TimeLevels.Length;

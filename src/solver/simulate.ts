@@ -1,5 +1,5 @@
 import { SimulationResponse, SimulationRequest, StationResult } from '../types';
-import { Stream, roundHalfEven } from './stream';
+import { Reach, roundHalfEven } from './reach';
 
 const MAX_TIME_SAMPLES = 1000;
 
@@ -19,6 +19,10 @@ export function simulate(req: SimulationRequest): SimulationResponse {
   if (req.source === 'slug' && req.parameters.q <= 0) throw new Error('Q must be positive for a slug source.');
   if (req.stations.length === 0) throw new Error('stations must hold at least one distance.');
   if (req.stations.some((x) => !Number.isFinite(x))) throw new Error('stations must be finite distances.');
+  if (!(roundHalfEven(req.reachLength / req.dx) >= 2))
+    throw new Error('reachLength must hold at least two segments of length dx.');
+  if (!(roundHalfEven(req.totalDuration / req.dt) >= 1))
+    throw new Error('totalDuration must be at least one time step.');
 
   // One upstream-boundary value per time level. A step holds C0 throughout. A
   // pulse of n = round(tau / dt) steps holds C0 for levels 0 … n - 1 and C0 / 2
@@ -34,19 +38,19 @@ export function simulate(req: SimulationRequest): SimulationResponse {
     if (n > 0 && n < boundaryConcentrations.length) boundaryConcentrations[n] = req.upstreamConcentration / 2;
   } else boundaryConcentrations[0] = (2 * req.slugMass) / (req.parameters.q * req.dt);
 
-  const stream = new Stream(req.reachLength, req.totalDuration, req.dt, req.dx, boundaryConcentrations, req.parameters);
+  const reach = new Reach(req.reachLength, req.totalDuration, req.dt, req.dx, boundaryConcentrations, req.parameters);
 
   // At most MAX_TIME_SAMPLES + 1 evenly strided levels from 0, ending at timeStepCount.
-  const stride = Math.floor((stream.timeStepCount + MAX_TIME_SAMPLES - 1) / MAX_TIME_SAMPLES);
+  const stride = Math.floor((reach.timeStepCount + MAX_TIME_SAMPLES - 1) / MAX_TIME_SAMPLES);
   const timeLevels: number[] = [];
-  for (let j = 0; j < stream.timeStepCount; j += stride) timeLevels.push(j);
-  timeLevels.push(stream.timeStepCount);
+  for (let j = 0; j < reach.timeStepCount; j += stride) timeLevels.push(j);
+  timeLevels.push(reach.timeStepCount);
 
   const segments = req.stations.map((x) =>
-    Math.min(Math.max(Math.floor(x / req.dx), 0), stream.segmentCount - 1),
+    Math.min(Math.max(Math.floor(x / req.dx), 0), reach.segmentCount - 1),
   );
 
-  const result = stream.simulate(timeLevels, segments);
+  const result = reach.simulate(timeLevels, segments);
   const stations: StationResult[] = req.stations.map((distance, s) => ({
     distance,
     segmentCentre: (segments[s] + 0.5) * req.dx,
