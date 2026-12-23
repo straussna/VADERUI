@@ -4,7 +4,7 @@ import { Theme } from '../../theme';
 import { SimulationResponse } from '../../types';
 import { TimeAxis } from '../../format';
 
-export interface CompartmentVisibility {
+export interface ConcentrationVisibility {
   mainChannel: boolean;
   storageZone: boolean;
   sorbed: boolean;
@@ -26,7 +26,7 @@ interface ResultsChartProps {
   result: SimulationResponse;
   styles: StationStyle[];
   observed: PlottedObservedSet[];
-  visible: CompartmentVisibility;
+  visible: ConcentrationVisibility;
   timeAxis: TimeAxis;
   theme: Theme;
   /** Zoom and pan persist while this stays the same. */
@@ -49,13 +49,13 @@ export default function ResultsChart({
   const traces: Plotly.Data[] = [];
   result.stations.forEach((station, i) => {
     const style = styles[i];
-    const compartments: [boolean, number[], Plotly.Dash, string, string?][] = [
+    const concentrations: [boolean, number[], Plotly.Dash, string, string?][] = [
       [visible.mainChannel, station.mainChannel, 'solid', 'C'],
       [visible.storageZone, station.storageZone, 'dot', 'C_S'],
       [visible.sorbed, station.sorbed, 'dash', 'C_sed', 'y2'],
     ];
     let legendShown = false;
-    for (const [on, y, dash, label, axis] of compartments) {
+    for (const [on, y, dash, label, axis] of concentrations) {
       if (!on) continue;
       traces.push({
         x: time,

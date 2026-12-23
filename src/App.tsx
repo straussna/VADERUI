@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { STANDALONE } from './api/soluteTransport';
 import ObservedData from './components/ObservedData';
 import ValueControl from './components/ValueControl';
-import ResultsChart, { CompartmentVisibility, StationStyle } from './components/ResultsChart/ResultsChart';
+import ResultsChart, { ConcentrationVisibility, StationStyle } from './components/ResultsChart/ResultsChart';
 import { CONTROL_GROUPS, ControlSpec, DEFAULT_VALUES, SOURCE_CONTROLS, readValue, writeValue } from './controls';
 import { formatDistance, timeAxisFor } from './format';
 import { ObservedSet, fitStatistics, loadObserved, parseSet, saveObserved } from './observed';
@@ -16,7 +16,7 @@ const SECONDS_PER_SEGMENT_STEP = STANDALONE ? 2e-8 : 8e-9;
 /** Segment-steps above which a run waits for the Run button (about two seconds of solver time). */
 const AUTO_RUN_LIMIT = 2 / SECONDS_PER_SEGMENT_STEP;
 
-const COMPARTMENTS: { key: keyof CompartmentVisibility; label: string; mark: string }[] = [
+const CONCENTRATIONS: { key: keyof ConcentrationVisibility; label: string; mark: string }[] = [
   { key: 'mainChannel', label: 'Main channel C', mark: '' },
   { key: 'storageZone', label: 'Storage zone C_S', mark: 'dotted' },
   { key: 'sorbed', label: 'Sorbed C_sed', mark: 'dashed' },
@@ -52,7 +52,7 @@ export default function App() {
   const theme = useMemo(readTheme, []);
   const [values, setValues] = useState<ControlValues>(DEFAULT_VALUES);
   const [observed, setObserved] = useState<ObservedSet[]>(loadObserved);
-  const [visible, setVisible] = useState<CompartmentVisibility>({
+  const [visible, setVisible] = useState<ConcentrationVisibility>({
     mainChannel: true,
     storageZone: false,
     sorbed: false,
@@ -147,8 +147,8 @@ export default function App() {
             </header>
             <div className="chart-status">
               <span className="legend">
-                {COMPARTMENTS.map((s) => (
-                  <label key={s.key} className="legend-key compartment-toggle">
+                {CONCENTRATIONS.map((s) => (
+                  <label key={s.key} className="legend-key concentration-toggle">
                     <input
                       type="checkbox"
                       checked={visible[s.key]}

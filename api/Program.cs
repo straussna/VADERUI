@@ -62,7 +62,7 @@ app.MapPost("/api/simulate", (SimulationRequest req) =>
         QLout: p.QLout);
 
     // One upstream-boundary value per time level j (time j * dt), 0 … timeStepCount.
-    // A step holds C0 throughout. A pulse of n = round(tau / dt) steps holds C0
+    // A step holds C0 throughout. A pulse of n = round(tau / dt) time steps holds C0
     // for levels 0 … n - 1 and C0 / 2 at level n, so its advective inflow is
     // Q C0 n dt; every other level is zero, so n = 0 injects nothing. A slug sets level 0 only, to 2 M / (Q dt):
     // the first time step's advective inflow, Q dt (Cbc[0] + Cbc[1]) / 2,

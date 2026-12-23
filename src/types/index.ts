@@ -29,7 +29,7 @@ export interface ReachParametersDto {
   lambdaHat: number;
   /** Storage-zone sorption rate coefficient λ̂_S (1/s). */
   lambdaHatS: number;
-  /** Mass of accessible sediment per volume of water ρ (kg/m³). */
+  /** Mass of accessible streambed sediment per volume of water ρ (kg/m³). */
   rho: number;
   /** Lateral outflow rate per unit length (m²/s). */
   qLout: number;

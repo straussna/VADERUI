@@ -3,9 +3,9 @@ VADERUI - Solute Transport UI
 
 VADER is a React + TypeScript single-page application backed by the VADERUI
 API, an ASP.NET Core Web API that uses the SoluteTransport NuGet package
-(https://github.com/straussna/SoluteTransport) to run 1-D solute
-advection-dispersion simulations. The page plots breakthrough curves,
-concentration over time, at stations along the reach for one of three upstream
+(https://github.com/straussna/SoluteTransport) to run
+one-dimensional solute advection-dispersion simulations. The page plots
+breakthrough curves, concentration over time, at stations along the reach for one of three upstream
 sources: a pulse, a constant concentration injected from t = 0 for a set
 duration and then switched off; a step, a constant concentration switched on
 at t = 0 and held; or a slug, a mass dumped in at t = 0. Each control has a
@@ -67,9 +67,9 @@ Project structure
       SimulationResponse.cs
     Program.cs                  POST /api/simulate
 
-Runs the 1-D ADE simulation and returns the breakthrough curves at each
-station. A station's values are those of the segment containing it; segment
-i spans [i dx, (i + 1) dx) and its centre is (i + 0.5) * dx. Times are at
+Solves the one-dimensional advection-dispersion equation and returns the
+breakthrough curves at each station. A station's values are those of the segment
+containing it; segment i spans [i dx, (i + 1) dx) and its centre is (i + 0.5) * dx. Times are at
 most 1001 samples, evenly strided time levels from 0 to totalDuration.
 
 source is "pulse", "step" or "slug". A pulse holds upstreamConcentration

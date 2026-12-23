@@ -25,10 +25,10 @@ export function simulate(req: SimulationRequest): SimulationResponse {
     throw new Error('totalDuration must be at least one time step.');
 
   // One upstream-boundary value per time level. A step holds C0 throughout. A
-  // pulse of n = round(tau / dt) steps holds C0 for levels 0 … n - 1 and C0 / 2
+  // pulse of n = round(tau / dt) time steps holds C0 for levels 0 … n - 1 and C0 / 2
   // at level n, so its inflow is Q C0 n dt; every other level is zero, so n = 0
   // injects nothing. A slug sets
-  // level 0 to 2 M / (Q dt), so the first step's inflow carries M.
+  // level 0 to 2 M / (Q dt), so the first time step's inflow carries M.
   const timeStepCount = roundHalfEven(req.totalDuration / req.dt);
   const boundaryConcentrations = new Float64Array(Math.max(timeStepCount, 0) + 1);
   if (req.source === 'step') boundaryConcentrations.fill(req.upstreamConcentration);

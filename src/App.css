@@ -11,7 +11,7 @@
 .chart-frame { height:clamp(22rem, calc(100vh - 17rem), 44rem); min-width:0; transition:opacity .2s; }
 .chart-frame.stale { opacity:.72; }
 .chart-empty { display:grid; place-items:center; height:100%; color:var(--faint); font:.8rem var(--mono); }
-.compartment-toggle { cursor:pointer; }
+.concentration-toggle { cursor:pointer; }
 .station-key { display:none; }
 .chart-pane .warning { max-width:none; }
 
