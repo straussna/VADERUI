@@ -12,7 +12,7 @@ import { Plan, useSimulation } from './useSimulation';
 import './App.css';
 
 /** Typical solver time per segment-step (s): in the standalone page's WebAssembly, or in the API. */
-const SECONDS_PER_SEGMENT_STEP = STANDALONE ? 6.5e-8 : 8e-9;
+const SECONDS_PER_SEGMENT_STEP = STANDALONE ? 1.5e-8 : 8e-9;
 /** Segment-steps above which a run waits for the Run button (about two seconds of solver time). */
 const AUTO_RUN_LIMIT = Math.round(2 / SECONDS_PER_SEGMENT_STEP);
 

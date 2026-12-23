@@ -9,6 +9,10 @@
     <RestoreConfigFile>$(MSBuildProjectDirectory)/../api/nuget.config</RestoreConfigFile>
     <InvariantGlobalization>true</InvariantGlobalization>
     <TrimMode>full</TrimMode>
+    <!-- Compiles to WebAssembly on publish; needs the wasm-tools workload. -->
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <InvariantTimezone>true</InvariantTimezone>
+    <EventSourceSupport>false</EventSourceSupport>
     <!-- Keeps the text of .NET exception messages, which the page shows. -->
     <UseSystemResourceKeys>false</UseSystemResourceKeys>
     <WasmFingerprintAssets>false</WasmFingerprintAssets>

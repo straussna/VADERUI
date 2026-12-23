@@ -1,7 +1,11 @@
-import Plot from 'react-plotly.js';
+import Plotly from 'plotly.js/dist/plotly-basic.min.js';
+import createPlotlyComponent from 'react-plotly.js/factory';
 import { Theme } from '../../theme';
 import { BreakthroughCurves, ObservedPoint } from '../../types';
 import { TimeAxis } from '../../format';
+
+/** The basic Plotly build draws scatter, bar and pie traces. */
+const Plot = createPlotlyComponent(Plotly);
 
 export interface ConcentrationVisibility {
   mainChannel: boolean;

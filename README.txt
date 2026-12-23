@@ -36,8 +36,8 @@ Standalone page
 
 writes dist/VADER.html, the standalone page: the app as one file that opens
 from disk in a desktop browser with no server or install. It carries the
-SoluteTransport package and the .NET runtime as WebAssembly, built from
-standalone/, and calls the package in a web worker. The dev server
+SoluteTransport package and the .NET runtime, compiled ahead of time to
+WebAssembly from standalone/, and calls the package in a web worker. The dev server
 (npm run dev) calls the API instead.
 
 
@@ -48,7 +48,7 @@ Tech stack
   Styling              House documentation style (src/styles/style.css) with a
                        forest-river palette (src/styles/palette.css)
   Build tool           Vite
-  Charting             Plotly.js via react-plotly.js
+  Charting             Plotly.js (basic build) via react-plotly.js
   HTTP client          Axios
   Backend framework    ASP.NET Core 10 Minimal API
   Simulation engine    SoluteTransport NuGet package, in the API and, as
@@ -60,6 +60,8 @@ Prerequisites
 
   - Node.js 18+ (includes npm)
   - .NET 10 SDK
+  - The SDK's wasm-tools workload, to build the standalone page:
+    dotnet workload install wasm-tools
 
 
 Project structure
