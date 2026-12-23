@@ -1,7 +1,4 @@
-/// <summary>
-/// DTO mirroring <see cref="SoluteTransport.ReachParameters"/>.
-/// All physical and chemical parameters describing a reach.
-/// </summary>
+/** Physical and chemical parameters of a reach: the SoluteTransport library's ReachParameters. */
 export interface ReachParametersDto {
   /** Main-channel cross-sectional area (m²). */
   a: number;
@@ -59,7 +56,7 @@ export interface ControlValues {
   pulseDuration: number;
   /** Solute mass of a slug source (kg). */
   slugMass: number;
-  /** Number of evenly spaced stations, at reachLength * k / stationCount for k = 1 … stationCount. */
+  /** Number of evenly spaced stations. */
   stationCount: number;
   /** Physical and chemical parameters of the reach. */
   parameters: ReachParametersDto;
@@ -75,13 +72,17 @@ export interface SimulationRequest {
   upstreamConcentration: number;
   pulseDuration: number;
   slugMass: number;
-  /** Distances from the upstream boundary (m) at which concentrations are returned. */
+  /** Number of evenly spaced stations, the last at the reach's end. */
+  stationCount: number;
+  /** Distances of further stations from the upstream boundary (m). */
   stations: number[];
   parameters: ReachParametersDto;
+  /** Largest grid, in segment-steps, to simulate; null for any. */
+  maxSegmentSteps: number | null;
 }
 
 export interface StationResult {
-  /** Requested distance from the upstream boundary (m). */
+  /** Distance from the upstream boundary (m). */
   distance: number;
   /** Centre of the segment containing the station (m). */
   segmentCentre: number;
@@ -93,10 +94,47 @@ export interface StationResult {
   sorbed: number[];
 }
 
-/** Response of POST /api/simulate. */
-export interface SimulationResponse {
+export interface BreakthroughCurves {
   /** Simulation time of each sample (s). */
   time: number[];
-  /** One result per requested station, in request order. */
+  /** The evenly spaced stations, upstream to downstream, then the requested distances in order. */
   stations: StationResult[];
+}
+
+export interface ReachGrid {
+  segmentCount: number;
+  timeStepCount: number;
+  /** Segments times time steps. */
+  segmentSteps: number;
+}
+
+/** Response of POST /api/simulate. */
+export interface SimulationResponse {
+  grid: ReachGrid;
+  /** Null when the grid exceeds the request's maxSegmentSteps. */
+  curves: BreakthroughCurves | null;
+}
+
+export interface ObservedPoint {
+  /** Time (s). */
+  time: number;
+  /** Concentration (kg/m³). */
+  concentration: number;
+}
+
+/** Request body of POST /api/fit. */
+export interface FitRequest {
+  /** Time of each model sample (s). */
+  time: number[];
+  /** Observed points, each with the model concentrations (kg/m³) they are compared with. */
+  series: { points: ObservedPoint[]; model: number[] }[];
+}
+
+export interface FitStatistics {
+  /** Points inside the simulated time span. */
+  compared: number;
+  /** Root-mean-square error (kg/m³). */
+  rmse: number;
+  /** Nash–Sutcliffe efficiency; 1 is a perfect fit, 0 no better than the observed mean; null when the observations are all equal. */
+  nse: number | null;
 }

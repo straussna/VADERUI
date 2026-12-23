@@ -1,62 +1,121 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { runSimulation, describeError } from './api/soluteTransport';
-import { SimulationResponse, SimulationRequest } from './types';
+import { describeError, runFit, runSimulation } from './api/soluteTransport';
+import { BreakthroughCurves, FitStatistics, ObservedPoint, ReachGrid, SimulationRequest } from './types';
 
-/** A request plus whatever the caller needs to read its result. */
+/** A request with which of its stations each observed data set is compared at. */
 export interface Plan {
   request: SimulationRequest;
+  /** Result station index of each observed data set, by id. */
+  observedStation: Record<string, number>;
+}
+
+export interface ObservedSeries {
+  id: string;
+  points: ObservedPoint[];
+}
+
+/** Fit of each observed data set to the curves, by id. */
+export type Fits = Record<string, FitStatistics | null>;
+
+/** Curves with the plan whose request produced them. */
+interface Shown<P extends Plan> {
+  curves: BreakthroughCurves;
+  plan: P;
 }
 
 export interface SimulationState<P extends Plan> {
-  result: SimulationResponse | null;
-  /** Plan whose request produced `result`. */
-  shownPlan: P | null;
+  shown: Shown<P> | null;
+  /** Grid of the last accepted request. */
+  grid: ReachGrid | null;
+  /** Fits of the current observed data to the shown curves; empty until they are computed. */
+  fits: Fits;
   error: string | null;
   busy: boolean;
+  /** Runs the newest plan whatever its grid size. */
   run: () => void;
 }
 
+const NO_FITS: Fits = {};
+
 /**
- * Keeps at most one request in flight. A change made while a request runs is
- * sent when that request returns, so only the newest plan is run.
- * With `auto` false, runs happen only through `run`.
+ * Runs each new plan whose grid is within its request's maxSegmentSteps;
+ * larger grids run only through `run`. At most one simulation is in flight. A
+ * change made while one runs is sent when it returns, so only the newest plan
+ * is run. Observed data that changes alone is compared with the shown curves
+ * without a simulation.
  */
-export function useSimulation<P extends Plan>(plan: P, auto: boolean): SimulationState<P> {
-  const [result, setResult] = useState<SimulationResponse | null>(null);
-  const [shownPlan, setShownPlan] = useState<P | null>(null);
+export function useSimulation<P extends Plan>(plan: P, observed: ObservedSeries[]): SimulationState<P> {
+  const [shown, setShown] = useState<Shown<P> | null>(null);
+  const [grid, setGrid] = useState<ReachGrid | null>(null);
+  const [fitted, setFitted] = useState<{ shown: Shown<P>; observed: ObservedSeries[]; fits: Fits } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const latest = useRef(plan);
   latest.current = plan;
-  const autoRef = useRef(auto);
-  autoRef.current = auto;
+  const latestObserved = useRef(observed);
+  latestObserved.current = observed;
   const inFlight = useRef(false);
 
-  const run = useCallback(function send() {
+  const send = useCallback(function send(anyGrid: boolean) {
     if (inFlight.current) return;
     const sent = latest.current;
     inFlight.current = true;
     setBusy(true);
-    runSimulation(sent.request)
-      .then((r) => {
-        setResult(r);
-        setShownPlan(sent);
+    runSimulation(anyGrid ? { ...sent.request, maxSegmentSteps: null } : sent.request)
+      .then(async (response) => {
+        if (response.curves) {
+          const next = { curves: response.curves, plan: sent };
+          const compared = latestObserved.current;
+          const fits = await fitAll(next, compared);
+          setShown(next);
+          setFitted({ shown: next, observed: compared, fits });
+        }
+        setGrid(response.grid);
         setError(null);
       })
       .catch((e: unknown) => setError(describeError(e)))
       .finally(() => {
         inFlight.current = false;
-        if (latest.current !== sent && autoRef.current) send();
+        if (latest.current !== sent) send(false);
         else setBusy(false);
       });
   }, []);
 
   useEffect(() => {
-    if (!auto) return;
-    const timer = setTimeout(run, 30);
+    const timer = setTimeout(() => send(false), 30);
     return () => clearTimeout(timer);
-  }, [plan, auto, run]);
+  }, [plan, send]);
 
-  return { result, shownPlan, error, busy, run };
+  const current = fitted !== null && fitted.shown === shown && fitted.observed === observed;
+  useEffect(() => {
+    if (!shown || current) return;
+    let superseded = false;
+    fitAll(shown, observed)
+      .then((fits) => {
+        if (!superseded) setFitted({ shown, observed, fits });
+      })
+      .catch((e: unknown) => {
+        if (!superseded) setError(describeError(e));
+      });
+    return () => {
+      superseded = true;
+    };
+  }, [shown, observed, current]);
+
+  const run = useCallback(() => send(true), [send]);
+  return { shown, grid, fits: current ? fitted.fits : NO_FITS, error, busy, run };
+}
+
+async function fitAll({ curves, plan }: Shown<Plan>, observed: ObservedSeries[]): Promise<Fits> {
+  const compared = observed.filter((o) => o.points.length > 0 && plan.observedStation[o.id] !== undefined);
+  if (compared.length === 0) return NO_FITS;
+  const fits = await runFit({
+    time: curves.time,
+    series: compared.map((o) => ({
+      points: o.points,
+      model: curves.stations[plan.observedStation[o.id]].mainChannel,
+    })),
+  });
+  return Object.fromEntries(compared.map((o, i) => [o.id, fits[i]]));
 }

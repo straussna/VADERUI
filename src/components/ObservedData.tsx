@@ -2,12 +2,12 @@ import { ChangeEvent } from 'react';
 import {
   CONCENTRATION_UNITS,
   ConcentrationUnit,
-  FitStatistics,
   ObservedSet,
   ParsedSet,
   TIME_UNITS,
   TimeUnit,
 } from '../observed';
+import { FitStatistics } from '../types';
 
 interface ObservedDataProps {
   sets: ObservedSet[];
@@ -142,7 +142,7 @@ export default function ObservedData({
                 {fit && (
                   <>
                     {' · '}RMSE <b>{(fit.rmse / unitFactor).toPrecision(3)}</b> {s.concentrationUnit}
-                    {Number.isFinite(fit.nse) && (
+                    {fit.nse !== null && (
                       <>
                         {' · '}NSE <b>{fit.nse.toFixed(3)}</b>
                       </>

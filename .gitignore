@@ -26,6 +26,8 @@ dist-ssr
 # .NET build artifacts
 api/bin/
 api/obj/
+standalone/bin/
+standalone/obj/
 /.agents/
 /.claude/
 

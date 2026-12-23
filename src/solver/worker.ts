@@ -1,11 +1,26 @@
-import { SimulationRequest } from '../types';
-import { simulate } from './simulate';
+import { Operation } from '../api/soluteTransport';
+import { Engine, HostFiles, startEngine } from './engine';
 
-/** Replies to each request with `{ result }` or `{ error }`. */
-self.onmessage = (event: MessageEvent<SimulationRequest>) => {
-  try {
-    self.postMessage({ result: simulate(event.data) });
-  } catch (e) {
-    self.postMessage({ error: e instanceof Error ? e.message : String(e) });
+/** The first message holds the host files; each later one is a call. */
+export type WorkerRequest = { files: HostFiles } | { id: number; operation: Operation; request: string };
+
+/** Reply to the call with the same id. */
+export type WorkerReply = { id: number; response: string } | { id: number; error: string };
+
+let engine: Promise<Engine>;
+
+// The .NET runtime takes a worker whose global onmessage is set for one of its own threads and waits on it.
+self.addEventListener('message', async ({ data }: MessageEvent<WorkerRequest>) => {
+  if ('files' in data) {
+    engine = startEngine(data.files);
+    return;
   }
-};
+  const { id, operation, request } = data;
+  let reply: WorkerReply;
+  try {
+    reply = { id, response: (await engine)(operation, request) };
+  } catch (e) {
+    reply = { id, error: e instanceof Error ? e.message : String(e) };
+  }
+  self.postMessage(reply);
+});

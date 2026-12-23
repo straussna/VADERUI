@@ -1,7 +1,6 @@
 import Plot from 'react-plotly.js';
-import { ObservedPoint } from '../../observed';
 import { Theme } from '../../theme';
-import { SimulationResponse } from '../../types';
+import { BreakthroughCurves, ObservedPoint } from '../../types';
 import { TimeAxis } from '../../format';
 
 export interface ConcentrationVisibility {
@@ -23,7 +22,7 @@ export interface PlottedObservedSet {
 }
 
 interface ResultsChartProps {
-  result: SimulationResponse;
+  curves: BreakthroughCurves;
   styles: StationStyle[];
   observed: PlottedObservedSet[];
   visible: ConcentrationVisibility;
@@ -35,7 +34,7 @@ interface ResultsChartProps {
 
 /** Breakthrough curves at each station, with observed data sets as markers. */
 export default function ResultsChart({
-  result,
+  curves,
   styles,
   observed,
   visible,
@@ -44,10 +43,10 @@ export default function ResultsChart({
   revision,
 }: ResultsChartProps) {
   const narrow = window.matchMedia('(max-width: 48rem)').matches;
-  const time = result.time.map((t) => t / timeAxis.factor);
+  const time = curves.time.map((t) => t / timeAxis.factor);
 
   const traces: Plotly.Data[] = [];
-  result.stations.forEach((station, i) => {
+  curves.stations.forEach((station, i) => {
     const style = styles[i];
     const concentrations: [boolean, number[], Plotly.Dash, string, string?][] = [
       [visible.mainChannel, station.mainChannel, 'solid', 'C'],

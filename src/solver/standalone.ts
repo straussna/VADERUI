@@ -1,38 +1,65 @@
-import { SimulationResponse, SimulationRequest } from '../types';
-import { simulate } from './simulate';
+import files from 'virtual:standalone-host';
+import { Operation } from '../api/soluteTransport';
+import { startEngine } from './engine';
+import { WorkerReply, WorkerRequest } from './worker';
 import SolverWorker from './worker?worker&inline';
 
-let worker: Worker | null | undefined;
+type Call = (operation: Operation, request: string) => Promise<string>;
 
-/** The solver worker, or null where the page cannot start one. */
-function solverWorker(): Worker | null {
-  if (worker === undefined) {
-    try {
-      worker = new SolverWorker();
-    } catch {
-      worker = null;
-    }
-  }
-  return worker;
-}
+let call: Call | undefined;
 
 /**
- * Runs the solver in the page. Requests go to a worker, one at a time, so the
- * page stays responsive; without a worker they run on the main thread.
+ * Runs an operation of the SoluteTransport library in the page. Calls go to a
+ * worker, in order, so the page stays responsive; where the page cannot start
+ * a worker they run on the main thread.
  */
-export function simulateStandalone(request: SimulationRequest): Promise<SimulationResponse> {
-  const w = solverWorker();
-  if (!w) return new Promise((resolve) => resolve(simulate(request)));
-  return new Promise((resolve, reject) => {
-    w.onmessage = (event: MessageEvent<{ result?: SimulationResponse; error?: string }>) => {
-      if (event.data.result) resolve(event.data.result);
-      else reject(new Error(event.data.error));
-    };
-    w.onerror = (event) => {
-      event.preventDefault();
-      worker = null;
-      simulateStandalone(request).then(resolve, reject);
-    };
-    w.postMessage(request);
-  });
+export async function runStandalone(operation: Operation, request: string): Promise<string> {
+  call ??= workerCall() ?? mainThreadCall();
+  return call(operation, request);
+}
+
+function mainThreadCall(): Call {
+  const engine = startEngine(files);
+  return async (operation, request) => (await engine)(operation, request);
+}
+
+function workerCall(): Call | null {
+  let worker: Worker;
+  try {
+    worker = new SolverWorker();
+  } catch {
+    return null;
+  }
+  interface Pending {
+    operation: Operation;
+    request: string;
+    resolve: (response: string | Promise<string>) => void;
+    reject: (error: Error) => void;
+  }
+  const pending = new Map<number, Pending>();
+  const post = (message: WorkerRequest) => worker.postMessage(message);
+  let lastId = 0;
+
+  worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
+    const p = pending.get(data.id);
+    pending.delete(data.id);
+    if ('response' in data) p?.resolve(data.response);
+    else p?.reject(new Error(data.error));
+  };
+  worker.onerror = (event) => {
+    event.preventDefault();
+    worker.terminate();
+    const fallback = mainThreadCall();
+    call = fallback;
+    pending.forEach((p) => p.resolve(fallback(p.operation, p.request)));
+    pending.clear();
+  };
+  post({ files });
+
+  return (operation, request) =>
+    new Promise((resolve, reject) => {
+      const id = ++lastId;
+      pending.set(id, { operation, request, resolve, reject });
+      post({ id, operation, request });
+    });
 }

@@ -19,6 +19,12 @@ markers beside the model curve at that distance, with the root-mean-square
 error and the Nash-Sutcliffe efficiency of the fit. Observed data sets are
 kept in the browser's local storage.
 
+Every simulation and fit statistic comes from the SoluteTransport package: the
+source's boundary concentrations, the grid, the station positions, the solution
+and its comparison with observed data. This repository holds the page, which
+formats and draws those results, and two thin hosts that pass JSON to the
+package: the API and the standalone page's WebAssembly host.
+
 The papers behind the transport model are in the SoluteTransport repository's
 documentation site, docs/index.html.
 
@@ -29,10 +35,10 @@ Standalone page
   npm run build
 
 writes dist/VADER.html, the standalone page: the app as one file that opens
-from disk in a desktop browser with no server or install. It runs src/solver/, a
-TypeScript port of the SoluteTransport solver and of POST /api/simulate, in
-a web worker; its results match the API's. The dev server (npm run dev) calls
-the API instead.
+from disk in a desktop browser with no server or install. It carries the
+SoluteTransport package and the .NET runtime as WebAssembly, built from
+standalone/, and calls the package in a web worker. The dev server
+(npm run dev) calls the API instead.
 
 
 Tech stack
@@ -45,7 +51,8 @@ Tech stack
   Charting             Plotly.js via react-plotly.js
   HTTP client          Axios
   Backend framework    ASP.NET Core 10 Minimal API
-  Simulation engine    SoluteTransport NuGet package
+  Simulation engine    SoluteTransport NuGet package, in the API and, as
+                       WebAssembly, in the standalone page
 
 
 Prerequisites
@@ -61,11 +68,24 @@ Project structure
   api/                          ASP.NET Core backend
     VADERUI.Api.csproj
     nuget.config                Includes GitHub Packages + local fallback
-    packages/                   Bundled SoluteTransport.1.6.0.nupkg
-    Models/
-      SimulationRequest.cs
-      SimulationResponse.cs
-    Program.cs                  POST /api/simulate
+    packages/                   Bundled SoluteTransport.1.7.0.nupkg
+    Operations.cs               SoluteTransport calls and their JSON, shared
+                                with standalone/
+    Program.cs                  POST /api/simulate, POST /api/fit
+  standalone/                   WebAssembly host for the standalone page
+    VADERUI.Standalone.csproj
+    Program.cs
+  src/                          React page
+    solver/                     Runs the WebAssembly host in a web worker
+
+
+HTTP API
+--------
+
+Both endpoints take and return JSON and answer a rejected request with 400 and
+the reason as a string.
+
+POST /api/simulate
 
 Solves the one-dimensional advection-dispersion equation and returns the
 breakthrough curves at each station. A station's values are those of the segment
@@ -81,6 +101,12 @@ step holds upstreamConcentration from t = 0. A slug sets the boundary concentrat
 2 slugMass / (Q dt) at t = 0 and zero after, so the advective inflow of the
 first time step carries slugMass (kg) into the reach; a slug needs Q > 0.
 
+The result holds stationCount evenly spaced stations, at
+reachLength * k / stationCount for k = 1 ... stationCount, then one for each
+distance in stations. curves is null when the grid's segmentSteps, segments
+times time steps, exceed maxSegmentSteps; a null or absent maxSegmentSteps
+simulates any grid.
+
 Request body:
 
   {
@@ -92,7 +118,9 @@ Request body:
     "upstreamConcentration": 1.0,
     "pulseDuration": 300.0,
     "slugMass": 1.0,
-    "stations": [12.5, 25.0, 37.5, 50.0],
+    "stationCount": 4,
+    "stations": [30.0],
+    "maxSegmentSteps": 250000000,
     "parameters": {
       "a": 1.0,
       "aS": 0.1,
@@ -115,14 +143,41 @@ Request body:
 Response:
 
   {
-    "time": [0.0, 1.0, 2.0, "..."],
-    "stations": [
+    "grid": { "segmentCount": 500, "timeStepCount": 3600, "segmentSteps": 1800000 },
+    "curves": {
+      "time": [0.0, 1.0, 2.0, "..."],
+      "stations": [
+        {
+          "distance": 12.5,
+          "segmentCentre": 12.55,
+          "mainChannel": [0.0, 0.0, 0.0, "..."],
+          "storageZone": [0.0, 0.0, 0.0, "..."],
+          "sorbed": [0.0, 0.0, 0.0, "..."]
+        }
+      ]
+    }
+  }
+
+POST /api/fit
+
+Compares observed points with model curves sampled at time, interpolating each
+curve linearly. The response holds one entry per series, in order: the number
+of points inside the simulated time span, the root-mean-square error (kg/m3)
+and the Nash-Sutcliffe efficiency, which is null when the compared observations
+are all equal. An entry is null when no point lies in the time span.
+
+Request body:
+
+  {
+    "time": [0.0, 1.0, 2.0],
+    "series": [
       {
-        "distance": 12.5,
-        "segmentCentre": 12.55,
-        "mainChannel": [0.0, 0.0, 0.0, "..."],
-        "storageZone": [0.0, 0.0, 0.0, "..."],
-        "sorbed": [0.0, 0.0, 0.0, "..."]
+        "points": [{ "time": 0.5, "concentration": 0.1 }],
+        "model": [0.0, 0.2, 0.4]
       }
     ]
   }
+
+Response:
+
+  [{ "compared": 1, "rmse": 0.0, "nse": null }]
